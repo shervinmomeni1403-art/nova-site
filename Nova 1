@@ -1,0 +1,96 @@
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import shutil, os, subprocess, json
+
+site_path = Path("/mnt/data/nova_store_mobile.html")
+video_path = Path("/mnt/data/arman-promo-sfx.mp4")
+
+if not site_path.exists():
+    raise FileNotFoundError("The previously created store HTML is not available in this session.")
+if not video_path.exists():
+    raise FileNotFoundError("The uploaded intro video is not available at the provided path.")
+
+html = site_path.read_text(encoding="utf-8")
+
+# Add an opening video screen that plays on entry. Autoplay is muted for mobile-browser
+# compatibility; visitors can turn sound on or skip the intro.
+intro_css = r'''
+.intro-screen{position:fixed;inset:0;z-index:100;background:#05070d;display:flex;align-items:center;justify-content:center;padding:16px;transition:opacity .55s,visibility .55s}
+.intro-screen.done{opacity:0;visibility:hidden;pointer-events:none}
+.intro-inner{width:min(100%,1000px);text-align:center}
+.intro-video{width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:18px;border:1px solid #ffffff24}
+.intro-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.intro-caption{color:#c4c9d8;font-size:12px;margin:0 0 12px}
+'''
+html = html.replace('</style>', intro_css + '\n</style>')
+
+intro_markup = r'''
+<div class="intro-screen" id="introScreen">
+  <div class="intro-inner">
+    <p class="intro-caption">به فروشگاه ما خوش آمدید</p>
+    <video class="intro-video" id="introVideo" src="arman-promo-sfx.mp4" autoplay muted playsinline controls preload="auto"></video>
+    <div class="intro-actions">
+      <button class="btn small secondary" id="soundToggle" onclick="toggleIntroSound()">🔇 روشن کردن صدا</button>
+      <button class="btn small" onclick="closeIntro()">ورود به فروشگاه ←</button>
+    </div>
+    <p class="intro-caption" style="margin-top:10px">ویدیو به‌صورت خودکار و بی‌صدا شروع می‌شود؛ برای شنیدن صدا دکمه را بزنید.</p>
+  </div>
+</div>
+'''
+html = html.replace('<body>', '<body>\n' + intro_markup, 1)
+
+intro_js = r'''
+function closeIntro(){
+  const screen=$('introScreen'), video=$('introVideo');
+  if(video) video.pause();
+  if(screen) screen.classList.add('done');
+}
+function toggleIntroSound(){
+  const video=$('introVideo'), btn=$('soundToggle');
+  if(!video) return;
+  video.muted=!video.muted;
+  btn.textContent=video.muted?'🔇 روشن کردن صدا':'🔊 بی‌صدا کردن';
+  if(!video.paused) video.play().catch(()=>{});
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  const video=$('introVideo');
+  if(video){
+    video.addEventListener('ended',closeIntro);
+    video.play().catch(()=>{});
+  }
+});
+'''
+html = html.replace('render();\n</script>', intro_js + '\nrender();\n</script>')
+
+updated_html = Path("/mnt/data/nova_store_with_intro.html")
+updated_html.write_text(html, encoding="utf-8")
+
+package_dir = Path("/mnt/data/nova_store_package")
+package_dir.mkdir(exist_ok=True)
+shutil.copy2(updated_html, package_dir / "index.html")
+shutil.copy2(video_path, package_dir / "arman-promo-sfx.mp4")
+
+zip_path = Path("/mnt/data/nova_store_with_video.zip")
+with ZipFile(zip_path, "w", ZIP_DEFLATED) as z:
+    z.write(package_dir / "index.html", "index.html")
+    z.write(package_dir / "arman-promo-sfx.mp4", "arman-promo-sfx.mp4")
+
+# Return a compact confirmation including basic video metadata if ffprobe exists.
+meta = "Video file attached and included."
+try:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=width,height",
+         "-of", "json", str(video_path)],
+        capture_output=True, text=True, check=True
+    )
+    info = json.loads(out.stdout)
+    streams = info.get("streams", [])
+    duration = float(info.get("format", {}).get("duration", 0))
+    if streams:
+        meta = f"Video integrated: {streams[0].get('width')}×{streams[0].get('height')}, about {duration:.1f} seconds."
+except Exception:
+    pass
+
+print(meta)
+print(f"HTML: {updated_html.stat().st_size} bytes")
+print(f"ZIP: {zip_path.stat().st_size} bytes")
