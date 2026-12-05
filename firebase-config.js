@@ -1,2 +1,11 @@
-// Firebase Console > Project settings > Your apps
-export const firebaseConfig={apiKey:"YOUR_API_KEY",authDomain:"YOUR_PROJECT_ID.firebaseapp.com",projectId:"YOUR_PROJECT_ID",storageBucket:"YOUR_PROJECT_ID.firebasestorage.app",messagingSenderId:"YOUR_MESSAGING_SENDER_ID",appId:"YOUR_APP_ID"};
+
+export const firebaseConfig = {
+  apiKey: "AIzaSyCaVKeuVVLuhQoOdGfbJfajFLh0rDrXJOk",
+  authDomain: "nova-chat-3aa00.firebaseapp.com",
+  projectId: "nova-chat-3aa00",
+  storageBucket: "nova-chat-3aa00.firebasestorage.app",
+  messagingSenderId: "764881840372",
+  appId: "1:764881840372:web:95afcfe7fa232badd256a1",
+  measurementId: "G-VGR1NRFPW6"
+};
+
